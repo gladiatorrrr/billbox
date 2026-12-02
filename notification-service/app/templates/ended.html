@@ -1,0 +1,35 @@
+<!doctype html>
+{#
+  ended.html — HTML "your subscription has ended" email (SUBSCRIPTION_ENDED).
+  Same values as ended.txt; the message changes with reason ("cancelled" / "no_reply").
+-#}
+<html>
+  <body style="margin:0; padding:24px; background:#f4f5f7; font-family:Arial, Helvetica, sans-serif; color:#1f2937;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="480" cellpadding="0" cellspacing="0"
+                 style="background:#ffffff; border-radius:8px; padding:32px; border-top:4px solid #6b7280;">
+            <tr>
+              <td>
+                <p style="margin:0 0 4px; font-size:13px; color:#6b7280;">BillBox</p>
+                <h1 style="margin:0 0 20px; font-size:22px;">Your {{ plan_name }} plan has ended</h1>
+                <p style="margin:0 0 20px; font-size:15px;">Hi {{ user_name }},</p>
+                <p style="margin:0 0 20px; font-size:15px;">
+                  {% if reason == "cancelled" %}
+                  As you requested, your <strong>{{ plan_name }}</strong> plan ended on
+                  <strong>{{ ended_on }}</strong>. You won't be charged again.
+                  {% else %}
+                  We didn't hear back from you about renewing, so your <strong>{{ plan_name }}</strong>
+                  plan ended on <strong>{{ ended_on }}</strong>. You haven't been charged.
+                  {% endif %}
+                </p>
+                <p style="margin:0; font-size:14px; color:#6b7280;">You're welcome back any time.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

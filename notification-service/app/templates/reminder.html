@@ -1,0 +1,68 @@
+<!doctype html>
+{#
+  reminder.html — the HTML version of the reminder email (Jinja2 template).
+
+  Double-curly values are filled from email_sender.render_reminder()
+  (user_name, plan_name, price, renewal_date, days_text, confirm_url, cancel_url).
+  Autoescape is on for .html, so a name like "<b>Asha</b>" is shown as text, not turned into HTML.
+
+  Why tables and inline style="..." instead of normal CSS/flexbox? Many email apps
+  (Gmail, Outlook) strip <style> blocks and modern CSS. Tables + inline styles are
+  the reliable way to lay out an email so it looks the same everywhere.
+
+  The buttons are plain links (<a>) styled to look like buttons: emails can't run
+  JavaScript or submit forms reliably. Clicking opens a page in subscription-service
+  that asks "are you sure?" — the actual change happens there.
+-#}
+<html>
+  <body style="margin:0; padding:24px; background:#f4f5f7; font-family:Arial, Helvetica, sans-serif; color:#1f2937;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="480" cellpadding="0" cellspacing="0"
+                 style="background:#ffffff; border-radius:8px; padding:32px;">
+            <tr>
+              <td>
+                <p style="margin:0 0 4px; font-size:13px; color:#6b7280;">BillBox</p>
+                <h1 style="margin:0 0 20px; font-size:22px;">Your plan renews in {{ days_text }}</h1>
+                <p style="margin:0 0 20px; font-size:15px;">Hi {{ user_name }},</p>
+                <p style="margin:0 0 20px; font-size:15px;">
+                  Just a heads-up: your <strong>{{ plan_name }}</strong> plan renews soon.
+                </p>
+                <table role="presentation" width="100%" cellpadding="8" cellspacing="0"
+                       style="border:1px solid #e5e7eb; border-radius:6px; font-size:15px;">
+                  <tr><td style="color:#6b7280;">Plan</td><td align="right"><strong>{{ plan_name }}</strong></td></tr>
+                  <tr><td style="color:#6b7280;">Price</td><td align="right"><strong>{{ price }}</strong></td></tr>
+                  <tr><td style="color:#6b7280;">Renewal date</td><td align="right"><strong>{{ renewal_date }}</strong></td></tr>
+                </table>
+                {% if confirm_url and cancel_url %}
+                <p style="margin:24px 0 12px; font-size:15px;">Would you like to keep it?</p>
+                <table role="presentation" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="background:#15803d; border-radius:6px;">
+                      <a href="{{ confirm_url }}"
+                         style="display:inline-block; padding:12px 22px; font-size:15px; font-weight:bold; color:#ffffff; text-decoration:none;">
+                        Yes, continue
+                      </a>
+                    </td>
+                    <td style="width:12px;"></td>
+                    <td style="border:1px solid #b91c1c; border-radius:6px;">
+                      <a href="{{ cancel_url }}"
+                         style="display:inline-block; padding:11px 21px; font-size:15px; font-weight:bold; color:#b91c1c; text-decoration:none;">
+                        Cancel plan
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:16px 0 0; font-size:13px; color:#6b7280;">
+                  These links work until the end of {{ renewal_date }}. You can change your mind until then.
+                </p>
+                {% endif %}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

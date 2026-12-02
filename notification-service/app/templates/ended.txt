@@ -1,0 +1,19 @@
+{#-
+  ended.txt — plain-text "your subscription has ended" email (SUBSCRIPTION_ENDED).
+  Values come from email_sender.render_ended(): user_name, plan_name, ended_on, reason.
+  reason is "cancelled" (the user asked) or "no_reply" (we never got an answer),
+  and the wording below changes with it.
+-#}
+Hi {{ user_name }},
+
+{% if reason == "cancelled" -%}
+As you requested, your BillBox {{ plan_name }} plan ended on {{ ended_on }}.
+You won't be charged again.
+{%- else -%}
+We didn't hear back from you about renewing, so your BillBox {{ plan_name }} plan
+ended on {{ ended_on }}. You haven't been charged.
+{%- endif %}
+
+You're welcome back any time.
+
+— The BillBox team

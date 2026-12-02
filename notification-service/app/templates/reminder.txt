@@ -1,0 +1,30 @@
+{#-
+  reminder.txt — the PLAIN-TEXT version of the reminder email (Jinja2 template).
+  Shown by email apps that can't (or are set not to) display HTML.
+
+  Each double-curly value is filled from `context` in email_sender.render_reminder():
+      user_name, plan_name, price ("₹799"), renewal_date ("08 December 2026"), days_text ("7 days"),
+      confirm_url / cancel_url (signed links, or None for events from before Step 5)
+  This block is a Jinja comment (curly brace + hash): it is removed from the email,
+  readers never see it. The dash next to the hash also removes the line break after it.
+  "if confirm_url and cancel_url" below: only show the links when the event has them.
+-#}
+Hi {{ user_name }},
+
+Your BillBox {{ plan_name }} plan renews in {{ days_text }}.
+
+  Plan:          {{ plan_name }}
+  Price:         {{ price }}
+  Renewal date:  {{ renewal_date }}
+{% if confirm_url and cancel_url %}
+Would you like to keep it?
+
+  Yes, continue my plan:
+  {{ confirm_url }}
+
+  No, cancel my plan:
+  {{ cancel_url }}
+
+These links work until the end of {{ renewal_date }}. You can change your mind until then.
+{% endif %}
+— The BillBox team

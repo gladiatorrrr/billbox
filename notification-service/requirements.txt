@@ -1,1 +1,5 @@
-# Dependencies for notification-service go here (added in a later step).
+confluent-kafka==2.16.*
+redis==8.2.*
+jinja2==3.1.*
+pydantic[email]==2.14.*
+pydantic-settings==2.16.*

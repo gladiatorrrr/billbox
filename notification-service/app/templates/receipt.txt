@@ -1,0 +1,20 @@
+{#-
+  receipt.txt — plain-text receipt for a PAYMENT_SUCCEEDED event (Jinja2 template).
+  Values come from email_sender.render_receipt():
+      user_name, plan_name, amount ("₹799"), payment_id, period ("09 December 2026 – 07 January 2027"),
+      next_renewal_date, paid_on
+-#}
+Hi {{ user_name }},
+
+Thanks! Your BillBox {{ plan_name }} plan has been renewed.
+
+  Receipt no.:   #{{ payment_id }}
+  Plan:          {{ plan_name }}
+  Amount paid:   {{ amount }}
+  Period:        {{ period }}
+  Paid on:       {{ paid_on }}
+  Next renewal:  {{ next_renewal_date }}
+
+We'll remind you before the next renewal.
+
+— The BillBox team
