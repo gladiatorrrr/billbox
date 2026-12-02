@@ -80,7 +80,98 @@ services:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
 
+  # ---------------------------------------------------------------- Mailpit (fake email server for local testing)
+  # Accepts every email sent to it over SMTP and shows it in a web inbox. Nothing is really delivered.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    container_name: billbox-mailpit
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"   # SMTP: where our app sends emails
+      - "${MAILPIT_UI_PORT:-8025}:8025"     # web inbox: http://localhost:8025
+    environment:
+      MP_DATABASE: /data/mailpit.db        # keep emails in the volume (survive restarts)
+      MP_MAX_MESSAGES: 5000                # auto-delete the oldest beyond this
+      MP_SMTP_AUTH_ACCEPT_ANY: 1           # accept any username/password if the app sends one
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1       # ...even without TLS (fine locally)
+    volumes:
+      - mailpit_data:/data
+    # (healthcheck is built into the image: /mailpit readyz)
+
+  # ================================================================ BillBox application services
+  # Built from the Dockerfiles in each folder.  `docker compose up --build` starts everything.
+  # Settings come from .env (env_file), then `environment:` overrides the few values that
+  # differ inside Docker: containers reach each other by SERVICE NAME (postgres, kafka...),
+  # not localhost.
+
+  # ---------------------------------------------------------------- subscription-service (API + jobs)
+  subscription-service:
+    build: ./subscription-service
+    container_name: billbox-subscription-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092          # Kafka's INTERNAL listener (see kafka service)
+      # Links in emails are opened by YOUR browser -> must use the host address
+      PUBLIC_BASE_URL: http://localhost:${SUBSCRIPTION_PORT:-8001}
+      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-5173}
+    ports:
+      - "${SUBSCRIPTION_PORT:-8001}:8001"
+    depends_on:                                     # wait until these report "healthy"
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      # The slim Python image has no curl, so ask Python to call /health
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s                             # migrations run first
+
+  # ---------------------------------------------------------------- notification-service (Kafka consumer -> email)
+  notification-service:
+    build: ./notification-service
+    container_name: billbox-notification-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      # Mailpit by default. For real Gmail in Docker set DOCKER_SMTP_HOST=smtp.gmail.com and
+      # DOCKER_SMTP_PORT=587 in .env (plus SMTP_USER / SMTP_PASSWORD / SMTP_USE_TLS=true).
+      SMTP_HOST: ${DOCKER_SMTP_HOST:-mailpit}
+      SMTP_PORT: ${DOCKER_SMTP_PORT:-1025}
+    depends_on:
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------- frontend (React, served by nginx)
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:${SUBSCRIPTION_PORT:-8001}   # baked into the JS at build time
+    container_name: billbox-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"                 # same origin as `npm run dev` -> CORS just works
+    depends_on:
+      subscription-service:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   kafka_data:
   redis_data:
+  mailpit_data:

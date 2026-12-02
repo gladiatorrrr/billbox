@@ -1,0 +1,107 @@
+# CI: runs on every push and pull request.
+# 5 jobs run in parallel: lint, tests for each Python service, frontend build, Docker image build.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install "ruff==0.17.*"
+      - run: ruff check .            # config in ruff.toml
+
+  subscription-service:
+    name: Tests · subscription-service
+    runs-on: ubuntu-latest
+    # A throwaway PostgreSQL for this job only. Tests create and migrate "billbox_test" in it.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: billbox
+          POSTGRES_PASSWORD: billbox
+          POSTGRES_DB: billbox
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U billbox"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: billbox
+      POSTGRES_PASSWORD: billbox
+      POSTGRES_DB: billbox_test
+      TOKEN_SECRET: ci-only-test-secret
+    defaults:
+      run:
+        working-directory: subscription-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: subscription-service/requirements*.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pytest -v
+
+  notification-service:
+    name: Tests · notification-service
+    runs-on: ubuntu-latest
+    # A real Redis, so the dedup tests run against fakeredis AND real Redis (TEST_REAL_REDIS=1).
+    services:
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ""
+      TEST_REAL_REDIS: "1"
+    defaults:
+      run:
+        working-directory: notification-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: notification-service/requirements*.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pytest -v
+
+  frontend:
+    name: Build · frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  docker:
+    name: Build · Docker images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env      # compose needs an .env file; example values are fine for a build
+      - run: docker compose build
