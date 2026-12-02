@@ -1,0 +1,16 @@
+# ruff = a fast Python linter. Run from billbox/:  ruff check .
+line-length = 120
+target-version = "py312"
+extend-exclude = ["**/alembic/versions", "frontend", "**/node_modules"]
+
+[lint]
+# E/W = pycodestyle (style), F = pyflakes (real bugs: unused imports, undefined names),
+# I = isort (import order), B = bugbear (common mistakes), UP = pyupgrade (modern syntax)
+select = ["E", "W", "F", "I", "B", "UP"]
+ignore = [
+  "B008",   # FastAPI's `Depends(...)` / `Form(...)` in default arguments is the intended style
+  "UP042",  # keep `class X(str, enum.Enum)`: familiar, and identical in behaviour to StrEnum here
+]
+
+[lint.isort]
+known-first-party = ["app"]
